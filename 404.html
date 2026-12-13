@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Page not found 🎈</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ff5d82">
+<!-- দরকারি: এই পেজ যেকোনো ভুল লিংকে খোলে, তাই নিচে সব পাথ /Birthday/ দিয়ে শুরু (শুধু বোতামের লিংক)। -->
+<style>
+  *{box-sizing:border-box;}
+  html,body{margin:0; min-height:100%;}
+  body{
+    min-height:100vh; min-height:100dvh; display:flex; align-items:center; justify-content:center;
+    padding:24px; text-align:center; overflow:hidden; position:relative;
+    background:linear-gradient(160deg,#ffe3ea 0%,#ffc2d1 55%,#ff8fa8 100%);
+    font-family:"Hind Siliguri","Noto Sans Bengali","Segoe UI",system-ui,sans-serif; color:#5a1f33;
+  }
+  .card{
+    position:relative; z-index:2; width:100%; max-width:420px; padding:34px 24px 30px;
+    background:rgba(255,255,255,.78); border:2px solid #ff8fa8; border-radius:26px;
+    box-shadow:0 14px 40px rgba(255,93,130,.35);
+  }
+  .big{font-size:76px; line-height:1; font-weight:800; color:#ff5d82; letter-spacing:4px; text-shadow:3px 3px 0 #ffe3ea, 0 8px 18px rgba(255,93,130,.35);}
+  .emoji{font-size:42px; margin:8px 0 2px; display:inline-block; animation:bob 2.6s ease-in-out infinite;}
+  h1{margin:6px 0 8px; font-size:24px; color:#ff5d82;}
+  p{margin:0 0 22px; font-size:16.5px; line-height:1.6;}
+  .btn{
+    display:inline-block; padding:13px 28px; border-radius:40px; text-decoration:none; font-weight:700; font-size:17px; color:#fff;
+    background:linear-gradient(135deg,#ff8fa8,#ff5d82); box-shadow:0 8px 20px rgba(255,93,130,.45);
+    transition:transform .15s ease;
+  }
+  .btn:active{transform:scale(.96);}
+  .fl{position:absolute; bottom:-60px; z-index:1; opacity:.75; animation:rise linear infinite; pointer-events:none;}
+  @keyframes rise{to{transform:translateY(-120vh) rotate(18deg); opacity:0;}}
+  @keyframes bob{50%{transform:translateY(-8px) rotate(-4deg);}}
+  @media (prefers-reduced-motion:reduce){.fl,.emoji{animation:none;} .fl{display:none;}}
+</style>
+</head>
+<body>
+  <span class="fl" style="left:8%;  font-size:30px; animation-duration:9s;  animation-delay:0s;">🎈</span>
+  <span class="fl" style="left:24%; font-size:22px; animation-duration:12s; animation-delay:2s;">💗</span>
+  <span class="fl" style="left:44%; font-size:34px; animation-duration:10s; animation-delay:4s;">🎈</span>
+  <span class="fl" style="left:63%; font-size:24px; animation-duration:13s; animation-delay:1s;">💖</span>
+  <span class="fl" style="left:80%; font-size:30px; animation-duration:9.5s; animation-delay:3s;">🎈</span>
+  <span class="fl" style="left:92%; font-size:20px; animation-duration:11s; animation-delay:5s;">💗</span>
+
+  <main class="card">
+    <div class="big">404</div>
+    <div class="emoji">🎁</div>
+    <h1>পেজটা পাওয়া যায়নি</h1>
+    <p>এই লিংকে কিছু নেই, অথবা লিংকটা ভুল।<br>Page not found. মূল পেজে ফিরে যাও 💝</p>
+    <a class="btn" href="/Birthday/">🎂 মূল পেজে ফিরে যাও</a>
+  </main>
+</body>
+</html>
