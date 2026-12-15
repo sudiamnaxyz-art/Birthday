@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>ছবি ছোট করার টুল</title>
+<style>
+*{box-sizing:border-box;}
+body{margin:0; min-height:100vh; padding:22px 16px 60px; font-family:'Noto Sans Bengali','Hind Siliguri',system-ui,sans-serif; color:#fff; background:linear-gradient(160deg,#d02a3b,#a3101f 45%,#5e0412); background-attachment:fixed;}
+.wrap{max-width:560px; margin:0 auto;}
+h1{font-size:24px; margin:0 0 6px;}
+p{margin:0 0 14px; line-height:1.7; color:#ffe3ea; font-size:15.5px;}
+.btn{display:inline-block; border:0; cursor:pointer; padding:13px 24px; border-radius:26px; background:#fff; color:#b0102a; font:700 16px inherit; font-family:inherit; -webkit-tap-highlight-color:transparent;}
+.btn.alt{background:rgba(255,255,255,.2); color:#fff;}
+.btn[disabled]{opacity:.5;}
+.row{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:14px 0;}
+select{padding:10px 12px; border-radius:12px; border:0; font:600 15px inherit; font-family:inherit; color:#7a0f1c;}
+#list{margin-top:10px;}
+.it{display:flex; justify-content:space-between; gap:10px; align-items:center; background:rgba(255,255,255,.13); border-radius:12px; padding:10px 12px; margin-bottom:8px; font-size:14px;}
+.it .n{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;}
+.it .s{flex:none; text-align:right; color:#ffe3ea;}
+.it.err{background:rgba(0,0,0,.35);}
+.it.err .s{color:#ffb3c0;}
+.it a{color:#fff; font-weight:700;}
+#sum{font-weight:700; margin:12px 0 4px;}
+.note{font-size:13.5px; color:#ffc9d4;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ছবি ছোট করার টুল</h1>
+  <p>ছবি বাছো, টুল সেগুলো ছোট করে JPG বানিয়ে দেবে। সবকিছু তোমার ফোন বা ট্যাবের ভেতরেই হয়, কোথাও আপলোড হয় না।</p>
+
+  <div class="row">
+    <label class="btn" id="pick">ছবি বাছো<input type="file" id="f" accept="image/*,.heic,.heif" multiple hidden></label>
+    <select id="max" aria-label="সাইজ">
+      <option value="1800" selected>ভালো মান (১৮০০)</option>
+      <option value="1200">আরও ছোট (১২০০)</option>
+    </select>
+  </div>
+
+  <div id="sum"></div>
+  <div id="list"></div>
+
+  <div class="row" id="actions" hidden>
+    <button class="btn" id="all" type="button">সব ছবি ডাউনলোড</button>
+    <button class="btn alt" id="zip" type="button">ZIP ডাউনলোড</button>
+  </div>
+  <p class="note" id="hint" hidden>"সব ছবি ডাউনলোড" চাপলে ব্রাউজার "একসাথে অনেক ফাইল" জিজ্ঞেস করলে Allow দাও। ছবিগুলো Downloads ফোল্ডারে যাবে, সেখান থেকে GitHub-এ আপলোড করো।</p>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $ = function(id){ return document.getElementById(id); };
+var fEl = $('f'), maxEl = $('max'), listEl = $('list'), sumEl = $('sum'), actEl = $('actions'), hintEl = $('hint');
+var results = [], busy = false;
+
+function kb(n){ return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+function baseName(n){ n = String(n || 'photo').replace(/^.*[\\\/]/, ''); var i = n.lastIndexOf('.'); return (i > 0 ? n.slice(0, i) : n) || 'photo'; }
+function uniq(name){
+  var n = name, k = 1;
+  while(results.some(function(r){ return r.name === n; })){ k++; n = name.replace(/\.jpg$/i, '') + '-' + k + '.jpg'; }
+  return n;
+}
+function decode(file){
+  return createImageBitmap(file, {imageOrientation: 'from-image'}).catch(function(){ return createImageBitmap(file); });
+}
+function shrink(file, max){
+  return decode(file).then(function(bmp){
+    var w = bmp.width, h = bmp.height, sc = Math.min(1, max / Math.max(w, h));
+    var cw = Math.max(1, Math.round(w * sc)), ch = Math.max(1, Math.round(h * sc));
+    var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+    var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cw, ch);
+    cx.imageSmoothingQuality = 'high'; cx.drawImage(bmp, 0, 0, cw, ch);
+    if(bmp.close) bmp.close();
+    return new Promise(function(res, rej){
+      cv.toBlob(function(b){ cv.width = cv.height = 0; b ? res({blob: b, w: cw, h: ch}) : rej(new Error('toBlob')); }, 'image/jpeg', 0.82);
+    });
+  });
+}
+function addRow(name){
+  var d = document.createElement('div'); d.className = 'it';
+  d.innerHTML = '<span class="n"></span><span class="s">অপেক্ষা…</span>';
+  d.firstChild.textContent = name; listEl.appendChild(d); return d;
+}
+fEl.addEventListener('change', function(){
+  if(busy) return;
+  var files = Array.prototype.slice.call(fEl.files || []);
+  if(!files.length) return;
+  busy = true; results = []; listEl.innerHTML = ''; actEl.hidden = true; hintEl.hidden = true; sumEl.textContent = '';
+  var max = +maxEl.value, before = 0, after = 0, bad = 0, i = 0;
+  function next(){
+    if(i >= files.length){
+      busy = false; fEl.value = '';
+      sumEl.textContent = results.length ? (results.length + 'টা ছবি ছোট হয়েছে: ' + kb(before) + ' থেকে ' + kb(after)) + (bad ? ' · ' + bad + 'টা খোলা যায়নি' : '') : 'কোনো ছবি ছোট করা যায়নি';
+      if(results.length){ actEl.hidden = false; hintEl.hidden = false; }
+      return;
+    }
+    var file = files[i++], row = addRow(file.name);
+    sumEl.textContent = 'ছোট করা হচ্ছে… ' + i + ' / ' + files.length;
+    shrink(file, max).then(function(r){
+      var name = uniq(baseName(file.name) + '.jpg');
+      before += file.size; after += r.blob.size;
+      results.push({name: name, blob: r.blob});
+      var s = row.querySelector('.s'); s.textContent = kb(file.size) + ' → ' + kb(r.blob.size) + ' ';
+      var a = document.createElement('a'); a.textContent = 'সেভ'; a.href = URL.createObjectURL(r.blob); a.download = name; s.appendChild(a);
+    }).catch(function(){
+      bad++; row.className = 'it err';
+      row.querySelector('.s').textContent = 'খোলা যায়নি (HEIF হলে WhatsApp-এ পাঠিয়ে নামিয়ে আনো)';
+    }).then(function(){ setTimeout(next, 30); });
+  }
+  next();
+});
+
+/* সব ফাইল একটার পর একটা ডাউনলোড */
+$('all').addEventListener('click', function(){
+  var k = 0;
+  (function go(){
+    if(k >= results.length) return;
+    var r = results[k++], a = document.createElement('a');
+    a.href = URL.createObjectURL(r.blob); a.download = r.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(go, 500);
+  })();
+});
+
+/* ZIP (কম্প্রেশন ছাড়া, শুধু একসাথে মুড়ে দেওয়া) */
+var CRC = (function(){ var t = [], c, n, k; for(n = 0; n < 256; n++){ c = n; for(k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8){ var c = 0xFFFFFFFF; for(var i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function u16(n){ return [n & 255, (n >>> 8) & 255]; }
+function u32(n){ return [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]; }
+function buildZip(items){   // items: [{name, data:Uint8Array}]
+  var d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1),
+      date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  var enc = new TextEncoder(), parts = [], central = [], offset = 0;
+  items.forEach(function(it){
+    var nm = enc.encode(it.name), crc = crc32(it.data), sz = it.data.length;
+    var lh = new Uint8Array([0x50, 0x4b, 3, 4].concat(u16(20), u16(0x0800), u16(0), u16(time), u16(date), u32(crc), u32(sz), u32(sz), u16(nm.length), u16(0)));
+    parts.push(lh, nm, it.data);
+    central.push(new Uint8Array([0x50, 0x4b, 1, 2].concat(u16(20), u16(20), u16(0x0800), u16(0), u16(time), u16(date), u32(crc), u32(sz), u32(sz), u16(nm.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset))), nm);
+    offset += lh.length + nm.length + sz;
+  });
+  var cdSize = 0; central.forEach(function(p){ cdSize += p.length; });
+  var end = new Uint8Array([0x50, 0x4b, 5, 6].concat(u16(0), u16(0), u16(items.length), u16(items.length), u32(cdSize), u32(offset), u16(0)));
+  return new Blob(parts.concat(central, [end]), {type: 'application/zip'});
+}
+$('zip').addEventListener('click', function(){
+  var btn = this; btn.disabled = true;
+  Promise.all(results.map(function(r){ return r.blob.arrayBuffer().then(function(b){ return {name: r.name, data: new Uint8Array(b)}; }); })).then(function(items){
+    var a = document.createElement('a'); a.href = URL.createObjectURL(buildZip(items)); a.download = 'chhobi.zip';
+    document.body.appendChild(a); a.click(); a.remove(); btn.disabled = false;
+  }).catch(function(){ btn.disabled = false; });
+});
+})();
+</script>
+</body>
+</html>
