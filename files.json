@@ -1,3 +1,0 @@
----
----
-[{% assign first = true %}{% for f in site.static_files %}{% if f.path contains '/stories/' or f.path contains '/album/' %}{% unless first %},{% endunless %}{{ f.path | jsonify }}{% assign first = false %}{% endif %}{% endfor %}]
