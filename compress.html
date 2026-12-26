@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ছবি ছোট করুন</title>
+<style>
+:root{--bg:#fdf3f4;--card:#fff;--text:#3b1d26;--accent:#b4234f;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#24121a;--card:#341b26;--text:#fbe9ee;--accent:#d6336c}}
+body{margin:0 auto;max-width:560px;padding:20px 16px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+h1{font-size:24px;margin:0 0 16px;text-align:center}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;margin:8px 0 4px}
+select,input[type=range]{width:100%;font:inherit}
+.btn{display:block;box-sizing:border-box;width:100%;text-align:center;border:0;border-radius:12px;background:var(--accent);color:#fff;font:600 16px system-ui,sans-serif;padding:13px;margin-top:10px;cursor:pointer;text-decoration:none}
+.row{display:flex;gap:12px;align-items:center}
+.row img{width:64px;height:64px;object-fit:cover;border-radius:8px}
+.row div{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.row a{color:var(--accent);font-weight:700}
+#all[hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>ছবি ছোট করুন 🖼️</h1>
+<div class="card">
+  <label for="size">ছবির সবচেয়ে বড় দিক</label>
+  <select id="size"><option value="1280">১২৮০ px (সবচেয়ে ছোট)</option><option value="1600" selected>১৬০০ px (ভালো)</option><option value="2048">২০৪৮ px (বড়)</option></select>
+  <label for="q">মান: <span id="qv">80</span>%</label>
+  <input type="range" id="q" min="50" max="95" value="80">
+  <label class="btn" for="f">ছবি বেছে নিন</label>
+  <input type="file" id="f" accept="image/*" multiple hidden>
+</div>
+<div id="sum" aria-live="polite"></div>
+<button class="btn" id="all" hidden>সব ডাউনলোড করুন</button>
+<div id="list"></div>
+<script>
+var $=function(i){return document.getElementById(i)},used={},busy=false;
+function kb(n){return n>1048576?(n/1048576).toFixed(1)+' MB':Math.round(n/1024)+' KB'}
+$('q').oninput=function(){$('qv').textContent=this.value};
+function load(file){return new Promise(function(ok,no){var u=URL.createObjectURL(file),i=new Image();i.onload=function(){URL.revokeObjectURL(u);ok(i)};i.onerror=function(){URL.revokeObjectURL(u);no()};i.src=u})}
+function shrink(img,max,q){var k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+  c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+  return new Promise(function(ok,no){c.toBlob(function(b){b?ok(b):no()},'image/jpeg',q)})}
+function unique(n){var base=n.replace(/\.[^.]+$/,''),name=base+'.jpg',i=2;while(used[name])name=base+'-'+(i++)+'.jpg';used[name]=1;return name}
+$('f').onchange=async function(){
+  if(busy)return;busy=true;
+  var files=Array.from(this.files),before=0,after=0,done=0;this.value='';used={};$('list').textContent='';$('all').hidden=true;
+  var max=+$('size').value,q=$('q').value/100;
+  for(var n=0;n<files.length;n++){
+    var file=files[n],row=document.createElement('div'),info=document.createElement('div');row.className='card row';row.appendChild(info);$('list').appendChild(row);
+    $('sum').textContent='কাজ চলছে: '+(n+1)+' / '+files.length;
+    try{
+      var out=await shrink(await load(file),max,q);
+      if(file.type==='image/jpeg'&&out.size>=file.size)out=file;
+      var a=document.createElement('a'),im=document.createElement('img');a.href=URL.createObjectURL(out);a.download=unique(file.name);a.textContent='ডাউনলোড';a.className='dl';
+      im.src=a.href;im.alt='';row.insertBefore(im,info);info.textContent=a.download+' : '+kb(file.size)+' → '+kb(out.size);row.appendChild(a);
+      before+=file.size;after+=out.size;done++;
+    }catch(e){info.textContent=file.name+' : এই ছবি খোলা গেল না (.heif হলে আগে JPG করুন)'}
+  }
+  $('sum').textContent=done+' টা ছবি: '+kb(before)+' থেকে '+kb(after);$('all').hidden=!done;busy=false;
+};
+$('all').onclick=async function(){var l=document.querySelectorAll('a.dl');for(var i=0;i<l.length;i++){l[i].click();await new Promise(function(r){setTimeout(r,600)})}};
+</script>
+</body>
+</html>
